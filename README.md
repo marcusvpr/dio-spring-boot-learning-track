@@ -1,4 +1,4 @@
-# DIO Spring Boot Learning Track
+# DIO Spring Boot Learning Track (Projeto Final Dio / Itau)
 
 This repository contains a DIO Spring Boot learning track organized as incremental modules.
 
