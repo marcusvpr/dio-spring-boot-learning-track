@@ -2,8 +2,10 @@ package dio.budgeting.infrastructure.http.response;
 
 import dio.budgeting.application.output.TransactionOutput;
 
-public record TransactionResponse(String id, String category, String description, double amount) {
+import java.math.BigDecimal;
+
+public record TransactionResponse(String id, String category, String description, BigDecimal amount) {
     public static TransactionResponse from(TransactionOutput output) {
-        return new TransactionResponse(output.id(), output.category(), output.description(), output.value());
+        return new TransactionResponse(output.id(), output.category(), output.description(), output.amount());
     }
 }

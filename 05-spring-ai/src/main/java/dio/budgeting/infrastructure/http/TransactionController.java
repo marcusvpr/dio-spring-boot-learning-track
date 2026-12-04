@@ -3,7 +3,9 @@ package dio.budgeting.infrastructure.http;
 import dio.budgeting.application.ListTransactionsByCategoryUseCase;
 import dio.budgeting.application.PersistTransactionUseCase;
 import dio.budgeting.domain.Category;
+import dio.budgeting.infrastructure.http.request.AiTextRequest;
 import dio.budgeting.infrastructure.http.request.TransactionRequest;
+import dio.budgeting.infrastructure.http.response.AiTextResponse;
 import dio.budgeting.infrastructure.http.response.TransactionResponse;
 import org.springframework.ai.audio.transcription.TranscriptionModel;
 import org.springframework.ai.audio.tts.TextToSpeechModel;
@@ -14,6 +16,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.nio.charset.Charset;
@@ -59,8 +62,16 @@ public class TransactionController {
 
     @PostMapping(value = "/ai", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = "audio/mp3")
     ResponseEntity<Resource> transcribe(@RequestParam("file") MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("Audio file must not be empty");
+        }
+
         var userMessage = transcriptionModel.transcribe(file.getResource());
-        var result = chatClient.prompt().user(userMessage).call().content();
+        if (userMessage == null || userMessage.isBlank()) {
+            throw new IllegalArgumentException("Could not transcribe any text from the provided audio");
+        }
+
+        var result = askAssistant(userMessage);
 
         byte[] audio = textToSpeechModel.call(result);
         var resource = new ByteArrayResource(audio);
@@ -72,5 +83,18 @@ public class TransactionController {
                                 .build()
                                 .toString())
                 .body(resource);
+    }
+
+    @PostMapping("/ai/text")
+    public AiTextResponse askWithText(@RequestBody AiTextRequest request) {
+        return new AiTextResponse(askAssistant(request.validatedMessage()));
+    }
+
+    private String askAssistant(String userMessage) {
+        var result = chatClient.prompt().user(userMessage).call().content();
+        if (result == null || result.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Assistant returned an empty response");
+        }
+        return result;
     }
 }
